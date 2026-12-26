@@ -1,0 +1,10 @@
+resources:
+- bases/horus.horusdb.github.io_horusclusters.yaml
+- bases/horus.horusdb.github.io_horusdatacenters.yaml
+- bases/horus.horusdb.github.io_clientconfigs.yaml
+- bases/horus.horusdb.github.io_repairschedules.yaml
+- bases/horus.horusdb.github.io_horusbackups.yaml
+- bases/horus.horusdb.github.io_horusbackupschedules.yaml
+- bases/horus.horusdb.github.io_horusrestores.yaml
+- bases/horus.horusdb.github.io_datacenterbackups.yaml
+- bases/horus.horusdb.github.io_datacenterrestores.yaml
