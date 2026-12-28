@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package nodeinit prepares a node's start, in its pod's init container: it
 // writes the flags that depend on the pod (its addresses, the seeds, the
 // node it replaces) to the server's flags file.

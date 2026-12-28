@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package objstore is the object store backups go to: S3 (or a compatible
 // store), or memory for tests.
 package objstore

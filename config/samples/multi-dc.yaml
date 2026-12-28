@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # Nine nodes in three data centers, each in its own Kubernetes cluster.
 # The control plane runs in the cluster of "west"; "central" and "east" are
 # reached through ClientConfigs (kubeconfig secrets), and each of those

@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package v1alpha1 is the API of the horus operator.
 //
 // +kubebuilder:object:generate=true

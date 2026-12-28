@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package names are the names and labels of the objects the operator
 // creates, and the ports and paths shared by its components.
 package names

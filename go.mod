@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 module github.com/horusdb/horus-operator
 
 go 1.27.0

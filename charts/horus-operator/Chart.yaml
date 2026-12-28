@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 apiVersion: v2
 name: horus-operator
 description: Runs horus clusters on Kubernetes, across Kubernetes clusters, with repairs and backups.

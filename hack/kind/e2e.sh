@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # The end-to-end test on kind, as CI runs it (.github/workflows/ci.yml):
 #
 #   1. builds the operator's image from this repository, and the server's from

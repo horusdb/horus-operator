@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package repair runs RepairSchedules (Cassandra Reaper's job): each run
 // splits every keyspace's ring into segments and repairs them through the
 // nodes' management API, a few at a time on disjoint replicas, pausing

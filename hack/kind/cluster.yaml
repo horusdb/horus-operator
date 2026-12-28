@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # The kind cluster of the end-to-end test (hack/kind/e2e.sh): a
 # control plane and three workers, one per zone, so that each of the data
 # center's racks has a node of its own.

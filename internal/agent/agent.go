@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package agent is the backup agent beside each node (Medusa's): it backs
 // the node up to the object store (a snapshot through the management API,
 // then the files no earlier backup uploaded), uploads its archived commit

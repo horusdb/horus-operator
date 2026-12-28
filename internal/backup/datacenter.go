@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package backup runs backups and restores (Medusa's job): per data center
 // through the nodes' backup agents (the data plane), and across a
 // cluster's data centers (the control plane).

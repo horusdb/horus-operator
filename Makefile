@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 CONTROLLER_GEN ?= go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.17.3
 ENVTEST ?= go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.20
 ENVTEST_K8S_VERSION ?= 1.32.x
@@ -9,7 +12,7 @@ generate: ## deepcopy code
 	$(CONTROLLER_GEN) object:headerFile=hack/boilerplate.go.txt paths=./api/...
 
 manifests: ## CRDs and RBAC
-	$(CONTROLLER_GEN) crd rbac:roleName=horus-operator paths="{./api/...,./internal/...}" output:crd:artifacts:config=config/crd/bases output:rbac:artifacts:config=config/rbac
+	$(CONTROLLER_GEN) crd:headerFile=hack/boilerplate.yaml.txt rbac:roleName=horus-operator,headerFile=hack/boilerplate.yaml.txt paths="{./api/...,./internal/...}" output:crd:artifacts:config=config/crd/bases output:rbac:artifacts:config=config/rbac
 	cp config/crd/bases/*.yaml charts/horus-operator/crds/
 
 test: ## unit and envtest tests
