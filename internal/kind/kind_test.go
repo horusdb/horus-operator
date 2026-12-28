@@ -1,8 +1,8 @@
 // Package kind is the end-to-end test of the operator and horus on
 // a real Kubernetes cluster: kind, with both images built from this
 // repository (operator/hack/kind/e2e.sh sets it up and runs it, in CI too).
-// It creates a data center of three nodes, writes to it over CQL, scales it
-// up to four nodes and back down to three, backs it up to an S3-compatible
+// It creates a data center of three nodes, writes to it over CQL, restarts
+// its nodes, scales it up to four nodes and back down to three, backs it up to an S3-compatible
 // store (Garage), changes the data and restores the backup.
 //
 // It runs when KIND_E2E_NAMESPACE names the namespace to use, where the
@@ -26,9 +26,11 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/config"
@@ -107,6 +109,14 @@ func TestKind(t *testing.T) {
 	s = e.session()
 	e.check(s, want, gocql.Quorum)
 	e.cas(s, 1)
+	s.Close()
+
+	// A rolling restart: every pod is replaced, and at no time do two
+	// replicas of a row miss.
+	t.Log("restarting every node, writing meanwhile")
+	e.rollingRestart(want)
+	s = e.session()
+	e.check(s, want, gocql.Quorum)
 	s.Close()
 
 	// Scale up: the fourth node bootstraps and takes its share of the data.
@@ -374,6 +384,84 @@ func (e *env) recreatePod() {
 		}
 		return false, "not ready"
 	})
+}
+
+// rollingRestart restarts the nodes, and writes at QUORUM meanwhile: a write
+// may fail as its coordinator stops, but none may find too few replicas up for
+// long.
+func (e *env) rollingRestart(want map[int]string) {
+	uids := func() map[string]types.UID {
+		pods := &corev1.PodList{}
+		require.NoError(e.t, e.c.List(e.ctx, pods, client.InNamespace(e.ns), client.MatchingLabels{names.LabelCluster: clusterName}))
+		out := map[string]types.UID{}
+		for _, p := range pods.Items {
+			out[p.Name] = p.UID
+		}
+		return out
+	}
+	before := uids()
+	s := e.session()
+	defer s.Close()
+	stop, done := make(chan struct{}), make(chan struct{})
+	acked := 0
+	var failed error
+	go func() {
+		defer close(done)
+		for k := 10000; failed == nil; k++ {
+			select {
+			case <-stop:
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
+			v := fmt.Sprintf("restart-%d", k)
+			var unavailable time.Time // since when
+			for begun := time.Now(); ; time.Sleep(100 * time.Millisecond) {
+				err := s.Query(`INSERT INTO app.kv (k, v) VALUES (?, ?)`, k, v).Exec()
+				if err == nil {
+					want[k] = v
+					acked++
+					break
+				}
+				var ue *gocql.RequestErrUnavailable
+				switch {
+				case !errors.As(err, &ue):
+					unavailable = time.Time{}
+				case unavailable.IsZero():
+					unavailable = time.Now()
+				}
+				// (A node that just started may not see the others yet.)
+				if !unavailable.IsZero() && time.Since(unavailable) > 2*time.Second || time.Since(begun) > time.Minute {
+					failed = fmt.Errorf("key %d: %w", k, err)
+					return
+				}
+			}
+		}
+	}()
+	cl := &v1.HorusCluster{}
+	require.NoError(e.t, e.c.Get(e.ctx, client.ObjectKey{Namespace: e.ns, Name: clusterName}, cl))
+	patch := client.MergeFrom(cl.DeepCopy())
+	cl.Spec.Datacenters[0].RollingRestartRequestedAt = "kind"
+	require.NoError(e.t, e.c.Patch(e.ctx, cl, patch))
+	e.eventually("the rolling restart", func() (bool, string) {
+		dc, err := e.datacenter()
+		if err != nil {
+			return false, err.Error()
+		}
+		if c := meta.FindStatusCondition(dc.Status.Conditions, v1.ConditionReady); c != nil && dc.Status.LastRollingRestart != "kind" {
+			return false, string(dc.Status.Phase) + " " + c.Message
+		}
+		return dc.Status.LastRollingRestart == "kind", ""
+	})
+	e.waitReady(3)
+	close(stop)
+	<-done
+	require.NoError(e.t, failed)
+	require.NotZero(e.t, acked)
+	after := uids()
+	for name, uid := range before {
+		require.NotEqual(e.t, uid, after[name], "%s was not restarted", name)
+	}
+	e.t.Logf("%d writes during the restart", acked)
 }
 
 // check reads the whole table at cl and compares it with want.

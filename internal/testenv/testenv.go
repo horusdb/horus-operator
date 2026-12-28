@@ -4,6 +4,9 @@ package testenv
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -90,6 +93,7 @@ type FakeCluster struct {
 	// nodes take to answer.
 	protect   bool
 	silentFor time.Duration
+	unseen    map[string]bool     // addresses that the nodes see as down
 	absent    map[string]bool     // pods not recreated (evicted, unschedulable)
 	replicas  map[string][]string // a keyspace's replicas, if not every node
 }
@@ -103,6 +107,18 @@ func (f *FakeCluster) SetReplicas(keyspace string, addrs []string) {
 		f.replicas = map[string][]string{}
 	}
 	f.replicas[keyspace] = addrs
+}
+
+// Unseen has the nodes see a pod's node as down, though it answers.
+func (f *FakeCluster) Unseen(pod string, unseen bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.unseen == nil {
+		f.unseen = map[string]bool{}
+	}
+	if n := f.nodes[f.byPod[pod]]; n != nil {
+		f.unseen[n.info.Address] = unseen
+	}
 }
 
 // Absent deletes a pod and does not recreate it, until called with false.
@@ -183,7 +199,7 @@ func (f *FakeCluster) Nodes(ctx context.Context, addr string) ([]mgmt.NodeInfo, 
 	for _, n := range f.nodes {
 		f.advanceLocked(n)
 		i := n.info
-		i.Up = !n.dead
+		i.Up = !n.dead && !f.unseen[i.Address]
 		i.CMS = slices.Contains(f.cms, i.Address)
 		out = append(out, i)
 	}
@@ -366,8 +382,8 @@ func (f *FakeCluster) step(ctx context.Context, c client.Client) {
 			continue
 		}
 		replicas := int(*s.Spec.Replicas)
-		revision := s.Annotations[names.AnnotationConfigHash]
-		ready := 0
+		revision := revisionOf(s)
+		ready, updated := 0, 0
 		for o := 0; ; o++ {
 			name := fmt.Sprintf("%s-%d", s.Name, o)
 			pod := &corev1.Pod{}
@@ -402,14 +418,17 @@ func (f *FakeCluster) step(ctx context.Context, c client.Client) {
 			if f.updatePod(ctx, c, pod) {
 				ready++
 			}
+			if pod.Labels[appsv1.ControllerRevisionHashLabelKey] == revision {
+				updated++
+			}
 		}
 		f.mu.Lock()
 		held := f.hold[s.Name]
 		f.mu.Unlock()
 		st := appsv1.StatefulSetStatus{ObservedGeneration: s.Generation, Replicas: int32(replicas), ReadyReplicas: int32(ready),
-			UpdatedReplicas: int32(replicas), CurrentRevision: revision, UpdateRevision: revision}
+			UpdatedReplicas: int32(updated), CurrentRevision: "first", UpdateRevision: revision}
 		if held {
-			st.UpdatedReplicas, st.CurrentRevision = 0, "old"
+			st.UpdatedReplicas = 0
 		}
 		if !equality.Semantic.DeepEqual(s.Status, st) {
 			s.Status = st
@@ -445,6 +464,22 @@ func (f *FakeCluster) step(ctx context.Context, c client.Client) {
 	}
 }
 
+// revisionOf names a StatefulSet's revision: as Kubernetes does, by its pod
+// template alone.
+func revisionOf(s *appsv1.StatefulSet) string {
+	b, _ := json.Marshal(s.Spec.Template)
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:5])
+}
+
+// podLabels are a new pod's: with the OnDelete strategy, it has the
+// StatefulSet's latest revision.
+func podLabels(s *appsv1.StatefulSet) map[string]string {
+	out := map[string]string{appsv1.ControllerRevisionHashLabelKey: revisionOf(s)}
+	maps.Copy(out, s.Spec.Template.Labels)
+	return out
+}
+
 // scheduled reports whether a pod was given a node (an address).
 func (f *FakeCluster) scheduled(pod string) bool {
 	f.mu.Lock()
@@ -461,7 +496,7 @@ func (f *FakeCluster) createPod(ctx context.Context, c client.Client, s *appsv1.
 		err := c.Get(ctx, types.NamespacedName{Namespace: s.Namespace, Name: names.PVC(name)}, claim)
 		if err == nil && !claim.DeletionTimestamp.IsZero() {
 			// Not schedulable: pending, without a node or an address.
-			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: s.Namespace, Labels: s.Spec.Template.Labels,
+			pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: s.Namespace, Labels: podLabels(s),
 				Annotations: s.Spec.Template.Annotations}, Spec: s.Spec.Template.Spec}
 			if err := c.Create(ctx, pod); err == nil {
 				f.mu.Lock()
@@ -473,7 +508,7 @@ func (f *FakeCluster) createPod(ctx context.Context, c client.Client, s *appsv1.
 			return
 		}
 	}
-	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: s.Namespace, Labels: s.Spec.Template.Labels,
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: s.Namespace, Labels: podLabels(s),
 		Annotations: s.Spec.Template.Annotations}, Spec: s.Spec.Template.Spec}
 	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{Name: names.DataVolume, VolumeSource: corev1.VolumeSource{
 		PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: names.PVC(name)}}})

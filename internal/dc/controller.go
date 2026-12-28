@@ -139,7 +139,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return ctrl.Result{}, err
 	}
 	var blocked []string
-	phase, wait, err := r.reconcileRacks(ctx, dc, racks, nodes, cl, agentImage, status, &blocked)
+	var restart string // what the next node's restart waits for
+	phase, wait, err := r.reconcileRacks(ctx, dc, racks, nodes, cl, agentImage, status, &blocked, &restart)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -201,7 +202,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		err := r.Get(ctx, types.NamespacedName{Namespace: dc.Namespace, Name: names.PVC(pod)}, &corev1.PersistentVolumeClaim{})
 		return apierrors.IsNotFound(err)
 	})
-	cond := metav1.Condition{Type: v1.ConditionReady, Status: metav1.ConditionFalse, Reason: string(phase), ObservedGeneration: dc.Generation}
+	cond := metav1.Condition{Type: v1.ConditionReady, Status: metav1.ConditionFalse, Reason: string(phase), Message: restart, ObservedGeneration: dc.Generation}
 	if phase == v1.PhaseReady {
 		cond.Status = metav1.ConditionTrue
 	}
@@ -632,9 +633,10 @@ func mergeAnnotations(existing, want map[string]string) map[string]string {
 }
 
 // reconcileRacks scales and updates the racks' StatefulSets: one node joins
-// or leaves at a time, and changes roll out one rack at a time.
+// or leaves at a time, and changes roll out one rack at a time (restartNext).
+// restart is what the next node to restart waits for.
 func (r *Reconciler) reconcileRacks(ctx context.Context, dc *v1.HorusDatacenter, racks []v1.Rack, nodes []*node,
-	cl mgmt.Client, agentImage string, status *v1.HorusDatacenterStatus, blocked *[]string) (v1.DatacenterPhase, bool, error) {
+	cl mgmt.Client, agentImage string, status *v1.HorusDatacenterStatus, blocked *[]string, restart *string) (v1.DatacenterPhase, bool, error) {
 	size := dc.Spec.Size
 	if dc.Spec.Stopped {
 		size = 0
@@ -749,6 +751,13 @@ func (r *Reconciler) reconcileRacks(ctx context.Context, dc *v1.HorusDatacenter,
 				return "", false, err
 			}
 		}
+		if !changed && rolledOut && !rackRolledOut(s) {
+			waiting, err := r.restartNext(ctx, dc, s, rack.Name, nodes, cl)
+			if err != nil {
+				return "", false, err
+			}
+			*restart = waiting
+		}
 		if changed || !rackRolledOut(s) {
 			rolledOut = false
 			if phase == v1.PhaseReady {
@@ -770,8 +779,8 @@ func (r *Reconciler) reconcileRacks(ctx context.Context, dc *v1.HorusDatacenter,
 func rackRolledOut(s *appsv1.StatefulSet) bool {
 	n := *s.Spec.Replicas
 	st := s.Status
-	return st.ObservedGeneration >= s.Generation && st.ReadyReplicas == n && st.UpdatedReplicas == n &&
-		(st.UpdateRevision == "" || st.CurrentRevision == st.UpdateRevision)
+	// (CurrentRevision stays behind with OnDelete.)
+	return st.ObservedGeneration >= s.Generation && st.ReadyReplicas == n && st.UpdatedReplicas == n
 }
 
 func templateHash(s *appsv1.StatefulSet) string {
