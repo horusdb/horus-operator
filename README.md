@@ -92,7 +92,15 @@ The controller:
   empty volume and `-replace-address` of the dead node's host id;
 - **rolls out** template changes (image, configuration,
   `rollingRestartRequestedAt`) one rack at a time, each rack's pods one at a
-  time;
+  time. A pod that is ready is in the ring, but the other nodes may not see it
+  up yet, so before a node is restarted every ready node is asked which nodes
+  it sees up: without the one to restart, each of its ranges must keep a
+  majority of its replicas, in the data center and in all, and the metadata
+  service one of its members. (Not where that cannot be: a keyspace with one
+  or two replicas. And another data center that is away does not hold it up.)
+  Until then the message of the `Ready` condition says what is waited for. A
+  node that is down is restarted at once. The StatefulSets' update strategy is
+  therefore `OnDelete`: the operator deletes the pods itself;
 - **stops** a data center (`stopped: true`): no pods, volumes kept;
 - **creates the superuser role** from its secret (generated if missing). It
   logs in once as the default superuser, then disables that login;

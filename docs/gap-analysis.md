@@ -87,8 +87,8 @@ every pull request and push to `main`.
 ### 1. Must have before production
 
 - **Extend the kind test.** It covers a data center's life (create, write,
-  scale up and down, back up, restore, delete). Still to add: rolling
-  restarts and image upgrades, replacing a node, TLS from cert-manager,
+  restart, scale up and down, back up, restore, delete). Still to add: image
+  upgrades, replacing a node, TLS from cert-manager,
   repairs, point-in-time and `Load` restores, and two data centers (one
   kind cluster each, through `ClientConfig`).
 - **Versioned releases and arm64.** Images are published from `main`
