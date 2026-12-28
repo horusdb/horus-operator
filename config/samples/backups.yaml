@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # A backup now, a nightly schedule keeping a week, and restores: as it was,
 # to a point in time, and into another cluster of another size.
 apiVersion: horus.horusdb.github.io/v1alpha1

@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package kind is the end-to-end test of the operator and horus on
 // a real Kubernetes cluster: kind, with both images built from this
 // repository (operator/hack/kind/e2e.sh sets it up and runs it, in CI too).

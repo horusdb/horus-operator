@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # A repair schedule of a data center (the cluster's spec.repairs creates
 # these on its first data center).
 apiVersion: horus.horusdb.github.io/v1alpha1

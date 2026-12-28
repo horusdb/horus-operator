@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # Sets up the Garage of garage.yaml in namespace $1: a layout of its one
 # node, the key of the garage-credentials secret, and the bucket $2 that key
 # owns.

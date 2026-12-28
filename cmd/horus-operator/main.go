@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Command horus-operator is the operator's single binary:
 //
 //	horus-operator manager    the controllers (control and data plane)

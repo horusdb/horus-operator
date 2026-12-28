@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # A cluster of one data center of three nodes over three racks (zones).
 apiVersion: horus.horusdb.github.io/v1alpha1
 kind: HorusCluster

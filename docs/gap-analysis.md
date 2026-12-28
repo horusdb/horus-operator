@@ -1,3 +1,8 @@
+<!--
+Copyright 2026 horusdb
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Compared with k8ssandra-operator and cass-operator
 
 This compares horus-operator with k8ssandra-operator and

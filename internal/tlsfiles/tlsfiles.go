@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package tlsfiles serves TLS from PEM files that are reloaded when they
 // change, as mounted secrets are when their certificates are renewed: a
 // process keeps running across a rotation without a restart.

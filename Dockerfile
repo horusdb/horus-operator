@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # The operator's image: one binary (manager, node-init, agent).
 FROM golang:1.27 AS build
 WORKDIR /src

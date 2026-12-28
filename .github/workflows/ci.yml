@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # CI.
 #
 # kind-e2e: builds the operator's image, and the server's from the default

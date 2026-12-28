@@ -1,3 +1,6 @@
+# Copyright 2026 horusdb
+# SPDX-License-Identifier: Apache-2.0
+
 # Garage (https://garagehq.deuxfleurs.fr), a single-node S3-compatible
 # store for the end-to-end test's backups. e2e.sh applies it, then creates
 # the layout, the key (garage-credentials) and the bucket with the garage

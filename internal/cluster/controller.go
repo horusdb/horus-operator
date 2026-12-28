@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package cluster runs HorusClusters: the control plane
 // (k8ssandra-operator's job). It creates the data centers in the
 // Kubernetes clusters they run in, in order, links them (seeds), chooses

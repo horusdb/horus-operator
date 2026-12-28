@@ -1,3 +1,6 @@
+// Copyright 2026 horusdb
+// SPDX-License-Identifier: Apache-2.0
+
 // Package e2e tests the operator's parts against a real horus
 // process: the management API client, the superuser setup and truncation
 // over CQL, and a backup and restore through the agent. It runs when
